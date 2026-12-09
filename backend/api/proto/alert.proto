@@ -1,0 +1,68 @@
+syntax = "proto3";
+
+package aiops.alert.v1;
+
+option go_package = "aiops/api/proto/alert;alertv1";
+
+// 告警富化流水线契约（方案 7.2.4）。
+service IngestService {
+  // 接收告警，5s 内 Ack
+  rpc IngestAlert(AlertmanagerWebhook) returns (Ack);
+  // firing -> resolved
+  rpc ResolveAlert(ResolveReq) returns (Ack);
+}
+
+service EnrichmentService {
+  // 规则前置 + LLM 分析
+  rpc Enrich(EnrichReq) returns (Enrichment);
+}
+
+service DispatchService {
+  // outbox 消费 + IM 投递
+  rpc Dispatch(DispatchReq) returns (DispatchResult);
+  // 👍👎 反馈（一次性，不回写知识库）
+  rpc Feedback(FeedbackReq) returns (Ack);
+}
+
+message AlertmanagerWebhook {
+  string source_fingerprint = 1; // 上游 Alertmanager fingerprint
+  string source_system = 2;      // alertmanager | kubesphere
+  string status = 3;             // firing | resolved
+  string severity = 4;
+  string labels = 5;             // jsonb
+}
+
+message ResolveReq {
+  string source_fingerprint = 1;
+}
+
+message Ack {
+  bool ok = 1;
+}
+
+message EnrichReq {
+  string source_fingerprint = 1;
+}
+
+message Enrichment {
+  string id = 1;
+  string source_fingerprint = 2;
+  string conclusion = 3;  // jsonb：根因 + 置信度 + 证据清单 + 反证
+  string provenance = 4;  // jsonb：PromQL 原文 + 脱敏快照 + 数据窗口 + freshness
+  string degraded_level = 5; // normal | partial | severe
+  string created_at = 6;  // RFC3339Nano
+}
+
+message DispatchReq {
+  string dispatch_id = 1;
+}
+
+message DispatchResult {
+  string status = 1; // sent | failed | suppressed
+  int32 retry_count = 2;
+}
+
+message FeedbackReq {
+  string source_fingerprint = 1;
+  bool useful = 2; // 👍 true / 👎 false
+}

@@ -1,0 +1,26 @@
+# 敏感凭据与本地状态（绝不提交）
+backend/config/kubeconfig.yaml
+backend/config/
+*.kubeconfig
+*.pem
+*.key
+
+# 本地工作状态
+.sisyphus/
+.memsearch/
+
+# 设计文档（按需求忽略，不提交）
+AI智能运维平台-深度设计方案.md
+docs/
+
+# Go 构建产物
+backend/demo.exe
+backend/*.exe
+
+# 前端
+web/node_modules/
+web/dist/
+
+# 系统
+.DS_Store
+Thumbs.db

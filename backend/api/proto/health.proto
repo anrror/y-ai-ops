@@ -1,0 +1,55 @@
+syntax = "proto3";
+
+package aiops.health.v1;
+
+option go_package = "aiops/api/proto/health;healthv1";
+
+// 降级状态机契约（方案 8.3.4）。
+service HealthService {
+  // 各源/组件上报健康
+  rpc ReportHealth(HealthReq) returns (Ack);
+  // 查询平台 degraded_level
+  rpc GetPlatformState(GetStateReq) returns (State);
+  // 各依赖健康态
+  rpc GetDependencyStates(GetDepsReq) returns (DepStates);
+}
+
+service DegradationService {
+  // 回答渲染时注入降级标注
+  rpc GetDegradationContext(GetReq) returns (DegradationCtx);
+}
+
+message HealthReq {
+  string dependency = 1; // k8s | vault | catalog | audit | code | docs | history | ...
+  string health_state = 2; // healthy | degraded | down
+}
+
+message GetStateReq {}
+message GetDepsReq {}
+message GetReq {}
+
+message State {
+  string degraded_level = 1; // normal | partial | severe
+  repeated DependencyState dependencies = 2;
+}
+
+message DependencyState {
+  string dependency = 1;
+  string health_state = 2;
+  string last_successful_collect = 3;
+}
+
+message DepStates {
+  repeated DependencyState items = 1;
+}
+
+message DegradationCtx {
+  string degraded_level = 1;   // normal | partial | severe
+  string freshness = 2;        // now - last_successful_collect
+  string banner = 3;           // "平台降级态，仅供参考"
+  bool force_low_confidence = 4; // severe 时置信度强制 <= 低
+}
+
+message Ack {
+  bool ok = 1;
+}

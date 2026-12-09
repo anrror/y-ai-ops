@@ -1,0 +1,93 @@
+syntax = "proto3";
+
+package aiops.align.v1;
+
+option go_package = "aiops/api/proto/align;alignv1";
+
+// 实体对齐子系统契约（方案 7.1.4）。
+// 三层规则：explicit / naming / heuristic；confidence 分界见 7.1.2。
+service AlignService {
+  // 显式声明 / 命名规则注册别名
+  rpc UpsertAlias(UpsertAliasReq) returns (Alias);
+  // 查询「某外部身份属于哪个 service」
+  rpc ResolveService(ResolveReq) returns (ServiceRef);
+  // 对齐看板（待确认 / 低置信度）
+  rpc ListAlignment(ListAlignmentReq) returns (AlignmentPage);
+  // 人工确认（二次确认）
+  rpc ConfirmAlignment(ConfirmAlignmentReq) returns (Alignment);
+  // 漂移对账
+  rpc Reconcile(ReconcileReq) returns (ReconcileReport);
+}
+
+message UpsertAliasReq {
+  string service_id = 1;
+  string source = 2;       // k8s_deployment | k8s_service | nacos | git_repo | configmap | alert_label
+  string external_id = 3;
+  string external_meta = 4; // jsonb
+}
+
+message Alias {
+  string id = 1;
+  string service_id = 2;
+  string source = 3;
+  string external_id = 4;
+  string external_meta = 5; // jsonb
+}
+
+message ResolveReq {
+  string source = 1;
+  string external_id = 2;
+  string tenant = 3;
+  string namespace = 4;
+}
+
+message ServiceRef {
+  string service_id = 1;
+  string name = 2;
+  string cluster = 3;
+  string namespace = 4;
+  string tenant = 5;
+  double confidence = 6;
+  string match_rule = 7;
+}
+
+message ListAlignmentReq {
+  string tenant = 1;
+  string namespace = 2;
+  string status = 3; // pending | confirmed
+  int32 page = 4;
+  int32 page_size = 5;
+}
+
+message Alignment {
+  string id = 1;
+  string service_id = 2;
+  string source = 3;
+  string external_id = 4;
+  double confidence = 5;
+  string match_rule = 6;
+  string valid_from = 7;
+  string valid_to = 8;
+  string aligned_at = 9;
+  string evidence = 10; // jsonb
+}
+
+message AlignmentPage {
+  repeated Alignment items = 1;
+  int32 total = 2;
+}
+
+message ConfirmAlignmentReq {
+  string alignment_id = 1;
+  string confirmed_by = 2;
+}
+
+message ReconcileReq {
+  string tenant = 1;
+}
+
+message ReconcileReport {
+  int32 drifted = 1;   // 已消失的外部身份
+  int32 re_aligned = 2;
+  repeated string drift_alerts = 3;
+}

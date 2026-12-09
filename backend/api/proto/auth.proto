@@ -1,0 +1,27 @@
+syntax = "proto3";
+
+package aiops.auth.v1;
+
+option go_package = "aiops/api/proto/auth;authv1";
+
+// 身份与授权契约（方案 7.3）。
+service AuthService {
+  // 解析 IM userid -> identity -> role，注入授权谓词
+  rpc Authorize(AuthorizeReq) returns (Authorization);
+}
+
+message AuthorizeReq {
+  string im_platform = 1;  // wecom | dingtalk | qq
+  string im_userid = 2;
+  string group_chatid = 3; // 群聊 => anonymous@group:{chatid}
+}
+
+message Authorization {
+  string identity_id = 1;
+  string role = 2;             // readonly_ops | data_analyst | admin
+  string tenant = 3;           // 服务端绑定，永不由用户/LLM 参数控制
+  repeated string namespaces = 4; // namespace 白名单过滤
+  repeated string services = 5;   // service 白名单过滤
+  bool is_anonymous = 6;
+  bool p2_p3_allowed = 7;      // P2/P3 数据强制私聊 + 二次确认
+}

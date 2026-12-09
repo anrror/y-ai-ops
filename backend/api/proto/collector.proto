@@ -1,0 +1,33 @@
+syntax = "proto3";
+
+package aiops.collector.v1;
+
+option go_package = "aiops/api/proto/collector;collectorv1";
+
+// 采集归一化契约（方案 8.1.5）。
+// 采集面（异步，不经 MCP）与查询面（同步，经 MCP）物理分离。
+service CollectorService {
+  // 归一化写入（幂等，按 fingerprint+asset_id 去重）
+  rpc Ingest(NormalizedRecord) returns (Ack);
+  // 各源 last-successful-collect 上报
+  rpc UpdateFreshness(FreshnessReq) returns (Ack);
+}
+
+message NormalizedRecord {
+  string source_type = 1; // k8s_deployment | k8s_pod | k8s_event | nacos_config | consul_kv | configmap | git_repo | log | metric | trace
+  string asset_id = 2;    // 外部身份（对齐到 service_alias.external_id）
+  string schema = 3;      // jsonb
+  string data = 4;        // jsonb，已脱敏
+  string source_time = 5;   // 数据产生时刻
+  string collected_at = 6;  // 采集时刻（freshness 计算用）
+  string fingerprint = 7;   // 错误指纹（仅日志/错误类，Sentry-style）
+}
+
+message FreshnessReq {
+  string source_type = 1;
+  string last_successful_collect = 2; // RFC3339Nano
+}
+
+message Ack {
+  bool ok = 1;
+}

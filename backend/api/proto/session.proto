@@ -1,0 +1,80 @@
+syntax = "proto3";
+
+package aiops.session.v1;
+
+option go_package = "aiops/api/proto/session;sessionv1";
+
+// IM 异步任务模型契约（方案 8.2.4）。
+service SessionService {
+  // 会话开启/恢复
+  rpc OpenSession(OpenReq) returns (Session);
+  // TTL 过期/主动关闭
+  rpc CloseSession(CloseReq) returns (Ack);
+}
+
+service TaskService {
+  // IM 回调进来 -> 5s 内 Ack
+  rpc SubmitTask(SubmitReq) returns (Task);
+  // 查询任务结果
+  rpc GetTask(GetTaskReq) returns (TaskResult);
+  // 拒答（附原因+下一步）
+  rpc RejectTask(RejectReq) returns (Ack);
+}
+
+message OpenReq {
+  string channel = 1;     // wecom_dm | wecom_group | dingtalk_stream | qq
+  string channel_ref = 2; // chatid / userid / 群号
+  string identity_id = 3;
+}
+
+message CloseReq {
+  string session_id = 1;
+}
+
+message Session {
+  string id = 1;
+  string channel = 2;
+  string channel_ref = 3;
+  string identity_id = 4;
+  string status = 5;  // active | expired
+  string context = 6; // jsonb
+  string last_active_at = 7;
+}
+
+message SubmitReq {
+  string session_id = 1;
+  string intent = 2; // query_metric | query_log | query_event | query_status | design_qa
+  string input = 3;  // jsonb，脱敏后
+}
+
+message Task {
+  string id = 1;
+  string session_id = 2;
+  string intent = 3;
+  string status = 4;       // pending | running | done | failed | rejected
+  string input = 5;        // jsonb，脱敏后
+  string result = 6;       // jsonb，P0-P3 分级
+  string error_reason = 7; // 拒答原因
+  string started_at = 8;   // RFC3339Nano
+  string finished_at = 9;  // RFC3339Nano
+}
+
+message GetTaskReq {
+  string task_id = 1;
+}
+
+message TaskResult {
+  string task_id = 1;
+  string status = 2;
+  string result = 3;      // jsonb，P0-P3 分级
+  string error_reason = 4; // 拒答原因（为什么拒 + 下一步）
+}
+
+message RejectReq {
+  string task_id = 1;
+  string reason = 2;
+}
+
+message Ack {
+  bool ok = 1;
+}
