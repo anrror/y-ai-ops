@@ -1,7 +1,7 @@
-# AI 智能运维平台 — 后端（二期）
+# AI 智能运维平台 — 后端
 
-Go 1.21 工程：九个核心模块 + 二期新增子系统的真实实现，对应方案第七/八篇
-接口级设计。全仓 TDD，235 个测试用例，28 个包（含 6 个 proto 生成物）。
+Go 1.21 工程：九个核心模块 + 数据源/连接器/LLM/Vault/IM/持久化/Dashboard API
+等子系统的真实实现。全仓 TDD，335 个测试用例，30 个代码包（含 6 个 proto 生成物）。
 
 ## 目录结构
 
@@ -30,17 +30,24 @@ backend/
 │   ├── credential/              Credential Broker（vault:// 引用解析 + fail-closed）
 │   ├── im/                      企微/钉钉/QQ 签名加解密算法（官方向量验证）
 │   ├── imsender/                三平台 IM 投递器（webhook）
+│   ├── mockim/                  mock IM 适配器（模拟接入，真实 IM 替换点）
 │   ├── arbiter/                 配置裁决器（Nacos/Consul/ConfigMap 三源 + CAS）
-│   ├── connector/               连接器（K8s/ConfigMap/Nacos/Consul，统一契约）
+│   ├── connector/               连接器（K8s/ConfigMap/Nacos/Consul/Git，统一契约）
+│   ├── datasource/              数据源抽象（MySQL/PG/Redis/K8s + Manager 动态管理）
+│   ├── dbclient/                DB 只读查询客户端
+│   ├── redisclient/             Redis RESP 客户端（只读命令白名单硬阻断写）
+│   ├── dsquery/                 数据源查询执行器（query_status → Registry.Status）
 │   ├── orchestrator/            对齐编排循环（connector Discover → align）
 │   ├── queryexec/               查询执行器（intent → blessed SQL 模板 → Task.Result）
 │   ├── grpcapi/                 gRPC 服务层（6 proto service 适配 + 错误映射）
 │   ├── httphandler/             HTTP 入站（healthz/readyz + 告警 webhook + IM 回调）
-│   └── pgstore/                 PostgreSQL 持久化（audit/session/auth，sqlmock 单测）
+│   ├── adminapi/                Web Dashboard 管理 API（REST /api/v1）
+│   └── pgstore/                 PostgreSQL 持久化（sqlmock 单测）
 ├── migrations/
 │   ├── 0001_init.sql            一期表结构（text 主键）
-│   └── 0002_phase2.sql          补 normalized_record/health_state/config_entry/
-│                                effective_config + role_binding 唯一约束
+│   ├── 0002_phase2.sql          补 normalized_record/health_state/config_entry/
+│   │                            effective_config + role_binding 唯一约束
+│   └── 0003_phase3.sql          补 service_align_pending/service_observed/alert_feedback
 └── .github/workflows/ci.yml     build + vet + test（go module 缓存）
 ```
 
@@ -50,7 +57,7 @@ backend/
 cd backend
 go build ./...   # 编译验证
 go vet ./...     # 静态检查
-go test ./...    # 235 个测试用例
+go test ./...    # 335 个测试用例
 ```
 
 > Windows 本机注意：若报 `version "go1.24.x" does not match go tool version
@@ -95,7 +102,8 @@ go run ./cmd/server
 - **语义层报表**（需求 10：NL2SQL 语义层 + 报表模板）。
 - **trace / eBPF 采集**（方案 2.2 的 trace 后端）。
 - **多专家 Agent / 多集群 / 多租户**（方案 3.5 扩展路径）。
-- **Web 控制台完整版**（一期只做待确认 + 审计查看最小页）。
+- **真实 IM 接入**（当前用 mockim 模拟，接入时替换适配器）。
+- **数据源凭据持久化**（当前内存态，生产需落加密存储 + 只读账号）。
 
 ## 本地可验 vs 目标环境后置
 
